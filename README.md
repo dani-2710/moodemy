@@ -13,6 +13,7 @@ Moodemy is an Expo React Native app for classroom engagement intelligence. Stude
 ## Tech Stack
 
 - Expo Router with React Native and TypeScript
+- Expo SDK 54 with React 19.1 and React Native 0.81
 - Supabase Auth, Postgres, Row Level Security, and Realtime
 - Zustand for auth and offline state
 - React Query provider for API caching
