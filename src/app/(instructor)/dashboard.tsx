@@ -6,7 +6,7 @@ import { supabase } from '../../lib/supabase';
 import { GradientView } from '../../components/ui/GradientView';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
-import { LayoutDashboard, Users, MessageSquare, Plus, MonitorPlay, BarChart3, User } from 'lucide-react-native';
+import { Users, MessageSquare, MonitorPlay, BarChart3, User } from 'lucide-react-native';
 
 export default function InstructorDashboard() {
   const router = useRouter();

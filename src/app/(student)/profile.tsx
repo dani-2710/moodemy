@@ -5,7 +5,7 @@ import { useAuthStore } from '../../store/useAuthStore';
 import { GradientView } from '../../components/ui/GradientView';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
-import { User, Mail, ShieldAlert, LogOut } from 'lucide-react-native';
+import { Mail, ShieldAlert } from 'lucide-react-native';
 
 export default function StudentProfile() {
   const router = useRouter();

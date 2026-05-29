@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyleSheet, View, Text } from 'react-native';
+import { moodMeta, moodOrder } from '../../utils/mood';
 
 interface MoodDistributionBarProps {
   engaged: number;
@@ -20,32 +21,36 @@ export const MoodDistributionBar: React.FC<MoodDistributionBarProps> = ({
   const pBored = Math.round((bored / total) * 100);
   const pConfused = Math.round((confused / total) * 100);
 
-  const moods = [
-    { label: 'Engaged', emoji: '😃', value: engaged, percent: pEngaged, color: '#10B981', bg: 'rgba(16, 185, 129, 0.1)' },
-    { label: 'Neutral', emoji: '😐', value: neutral, percent: pNeutral, color: '#94A3B8', bg: 'rgba(148, 163, 184, 0.1)' },
-    { label: 'Bored', emoji: '😴', value: bored, percent: pBored, color: '#F59E0B', bg: 'rgba(245, 158, 11, 0.1)' },
-    { label: 'Confused', emoji: '😫', value: confused, percent: pConfused, color: '#EF4444', bg: 'rgba(239, 68, 68, 0.1)' },
-  ];
+  const moodStats = {
+    engaged: { value: engaged, percent: pEngaged },
+    neutral: { value: neutral, percent: pNeutral },
+    bored: { value: bored, percent: pBored },
+    confused: { value: confused, percent: pConfused },
+  };
 
   return (
     <View style={styles.container}>
       <Text style={styles.title}>Current Mood Breakdown</Text>
       
-      {moods.map((m) => (
-        <View key={m.label} style={styles.row}>
+      {moodOrder.map((mood) => {
+        const meta = moodMeta[mood];
+        const stats = moodStats[mood];
+
+        return (
+        <View key={mood} style={styles.row}>
           <View style={styles.labelCol}>
-            <Text style={styles.emoji}>{m.emoji}</Text>
-            <Text style={styles.label}>{m.label}</Text>
+            <Text style={styles.emoji}>{meta.emoji}</Text>
+            <Text style={styles.label}>{meta.label}</Text>
           </View>
           
           <View style={styles.barContainer}>
-            <View style={[styles.barBg, { backgroundColor: m.bg }]}>
+            <View style={[styles.barBg, { backgroundColor: meta.background }]}>
               <View
                 style={[
                   styles.barFill,
                   {
-                    backgroundColor: m.color,
-                    width: `${m.percent}%`,
+                    backgroundColor: meta.color,
+                    width: `${stats.percent}%`,
                   },
                 ]}
               />
@@ -53,11 +58,11 @@ export const MoodDistributionBar: React.FC<MoodDistributionBarProps> = ({
           </View>
 
           <View style={styles.valueCol}>
-            <Text style={[styles.percent, { color: m.color }]}>{m.percent}%</Text>
-            <Text style={styles.count}>{m.value} votes</Text>
+            <Text style={[styles.percent, { color: meta.color }]}>{stats.percent}%</Text>
+            <Text style={styles.count}>{stats.value} votes</Text>
           </View>
         </View>
-      ))}
+      )})}
     </View>
   );
 };

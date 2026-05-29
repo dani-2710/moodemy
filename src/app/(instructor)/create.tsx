@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, View, Pressable, KeyboardAvoidingView, Platform, ScrollView, Alert } from 'react-native';
+import { StyleSheet, Text, View, Pressable, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuthStore } from '../../store/useAuthStore';
 import { supabase } from '../../lib/supabase';
@@ -8,6 +8,7 @@ import { Card } from '../../components/ui/Card';
 import { TextInput } from '../../components/ui/TextInput';
 import { Button } from '../../components/ui/Button';
 import { BookOpen, ArrowLeft, RefreshCw } from 'lucide-react-native';
+import { generateSessionCode } from '../../utils/session';
 
 export default function CreateSession() {
   const router = useRouter();
@@ -15,17 +16,7 @@ export default function CreateSession() {
 
   const [courseName, setCourseName] = useState('');
   
-  // Pre-generate a code on mount
-  const generateCode = () => {
-    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-    let result = '';
-    for (let i = 0; i < 6; i++) {
-      result += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
-    return result;
-  };
-
-  const [sessionCode, setSessionCode] = useState(generateCode());
+  const [sessionCode, setSessionCode] = useState(generateSessionCode());
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -107,7 +98,7 @@ export default function CreateSession() {
                 <Text style={styles.codeText}>{sessionCode}</Text>
               </View>
               <Pressable
-                onPress={() => setSessionCode(generateCode())}
+                onPress={() => setSessionCode(generateSessionCode())}
                 style={styles.refreshButton}
               >
                 <RefreshCw size={20} color="#FFFFFF" />

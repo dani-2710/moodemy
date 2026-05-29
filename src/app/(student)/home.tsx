@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { StyleSheet, Text, View, ScrollView, Pressable, ActivityIndicator } from 'react-native';
+import { StyleSheet, Text, View, ScrollView, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useOfflineStore } from '../../store/useOfflineStore';
@@ -9,7 +9,6 @@ import { Card } from '../../components/ui/Card';
 import { TextInput } from '../../components/ui/TextInput';
 import { Button } from '../../components/ui/Button';
 import { Hash, WifiOff, Calendar, ArrowRight, User } from 'lucide-react-native';
-import { Session } from '../../types';
 
 export default function StudentHome() {
   const router = useRouter();
@@ -174,7 +173,7 @@ export default function StudentHome() {
 
         {recentSessions.length === 0 ? (
           <Card variant="glass" style={styles.emptyCard}>
-            <Text style={styles.emptyText}>You haven't participated in any lectures yet.</Text>
+            <Text style={styles.emptyText}>You have not participated in any lectures yet.</Text>
           </Card>
         ) : (
           recentSessions.map((session) => (

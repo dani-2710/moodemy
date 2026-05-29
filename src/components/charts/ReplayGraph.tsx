@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, View, Text, Dimensions } from 'react-native';
-import Svg, { Path, Defs, LinearGradient, Stop, Circle, G, Line } from 'react-native-svg';
+import Svg, { Path, Circle, G, Line } from 'react-native-svg';
 import { AnalyticsSnapshot } from '../../types';
 
 interface ReplayGraphProps {

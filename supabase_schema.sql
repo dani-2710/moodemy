@@ -71,6 +71,37 @@ CREATE INDEX IF NOT EXISTS idx_votes_session_mood ON public.votes(session_id, mo
 CREATE INDEX IF NOT EXISTS idx_votes_user_session ON public.votes(user_id, session_id);
 CREATE INDEX IF NOT EXISTS idx_snapshots_session_time ON public.analytics_snapshots(session_id, timestamp ASC);
 
+-- Enable Supabase Realtime streaming for the tables consumed by the mobile app.
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_publication_tables
+        WHERE pubname = 'supabase_realtime'
+          AND schemaname = 'public'
+          AND tablename = 'sessions'
+    ) THEN
+        ALTER PUBLICATION supabase_realtime ADD TABLE public.sessions;
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_publication_tables
+        WHERE pubname = 'supabase_realtime'
+          AND schemaname = 'public'
+          AND tablename = 'votes'
+    ) THEN
+        ALTER PUBLICATION supabase_realtime ADD TABLE public.votes;
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_publication_tables
+        WHERE pubname = 'supabase_realtime'
+          AND schemaname = 'public'
+          AND tablename = 'analytics_snapshots'
+    ) THEN
+        ALTER PUBLICATION supabase_realtime ADD TABLE public.analytics_snapshots;
+    END IF;
+END $$;
+
 -- ============================================================================
 -- AUTOMATED TRIGGERS & PL/pgSQL FUNCTIONS
 -- ============================================================================
@@ -168,22 +199,32 @@ CREATE OR REPLACE TRIGGER on_vote_cast
 -- ============================================================================
 
 -- PROFILES POLICIES
+DROP POLICY IF EXISTS "Allow public read of profiles" ON public.profiles;
 CREATE POLICY "Allow public read of profiles"
     ON public.profiles FOR SELECT
     TO authenticated
     USING (true);
 
+DROP POLICY IF EXISTS "Allow users to insert own profile fallback" ON public.profiles;
+CREATE POLICY "Allow users to insert own profile fallback"
+    ON public.profiles FOR INSERT
+    TO authenticated
+    WITH CHECK (auth.uid() = id);
+
+DROP POLICY IF EXISTS "Allow users to update own profile" ON public.profiles;
 CREATE POLICY "Allow users to update own profile"
     ON public.profiles FOR UPDATE
     TO authenticated
     USING (auth.uid() = id);
 
 -- SESSIONS POLICIES
+DROP POLICY IF EXISTS "Allow all authenticated users to read sessions" ON public.sessions;
 CREATE POLICY "Allow all authenticated users to read sessions"
     ON public.sessions FOR SELECT
     TO authenticated
     USING (true);
 
+DROP POLICY IF EXISTS "Allow instructors to insert sessions" ON public.sessions;
 CREATE POLICY "Allow instructors to insert sessions"
     ON public.sessions FOR INSERT
     TO authenticated
@@ -194,6 +235,7 @@ CREATE POLICY "Allow instructors to insert sessions"
         )
     );
 
+DROP POLICY IF EXISTS "Allow instructors to update their own sessions" ON public.sessions;
 CREATE POLICY "Allow instructors to update their own sessions"
     ON public.sessions FOR UPDATE
     TO authenticated
@@ -201,6 +243,7 @@ CREATE POLICY "Allow instructors to update their own sessions"
     WITH CHECK (instructor_id = auth.uid());
 
 -- VOTES POLICIES
+DROP POLICY IF EXISTS "Allow students to view their own votes" ON public.votes;
 CREATE POLICY "Allow students to view their own votes"
     ON public.votes FOR SELECT
     TO authenticated
@@ -212,6 +255,7 @@ CREATE POLICY "Allow students to view their own votes"
         )
     );
 
+DROP POLICY IF EXISTS "Allow students to cast votes in active sessions" ON public.votes;
 CREATE POLICY "Allow students to cast votes in active sessions"
     ON public.votes FOR INSERT
     TO authenticated
@@ -224,12 +268,8 @@ CREATE POLICY "Allow students to cast votes in active sessions"
     );
 
 -- ANALYTICS SNAPSHOTS POLICIES
+DROP POLICY IF EXISTS "Allow all authenticated users to view analytics snapshots" ON public.analytics_snapshots;
 CREATE POLICY "Allow all authenticated users to view analytics snapshots"
     ON public.analytics_snapshots FOR SELECT
-    TO authenticated
-    USING (true);
-
-CREATE POLICY "Allow triggers or instructors to write snapshots"
-    ON public.analytics_snapshots FOR ALL
     TO authenticated
     USING (true);

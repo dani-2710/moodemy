@@ -1,9 +1,10 @@
 import { create } from 'zustand';
+import { User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { Profile, UserRole } from '../types';
 
 interface AuthState {
-  user: any | null;
+  user: User | null;
   profile: Profile | null;
   isLoading: boolean;
   error: string | null;
@@ -13,6 +14,14 @@ interface AuthState {
   signOut: () => Promise<void>;
   clearError: () => void;
 }
+
+const buildFallbackProfile = (user: User): Profile => ({
+  id: user.id,
+  name: user.user_metadata?.name || 'User',
+  email: user.email || '',
+  role: (user.user_metadata?.role as UserRole) || 'student',
+  created_at: new Date().toISOString(),
+});
 
 export const useAuthStore = create<AuthState>((set) => ({
   user: null,
@@ -38,14 +47,7 @@ export const useAuthStore = create<AuthState>((set) => ({
 
         if (profileError) {
           // If the profile does not exist yet (e.g., db trigger was slow or not set up), let's create a temporary fallback
-          const fallbackProfile: Profile = {
-            id: session.user.id,
-            name: session.user.user_metadata?.name || 'User',
-            email: session.user.email || '',
-            role: (session.user.user_metadata?.role as UserRole) || 'student',
-            created_at: new Date().toISOString(),
-          };
-          set({ user: session.user, profile: fallbackProfile, isLoading: false });
+          set({ user: session.user, profile: buildFallbackProfile(session.user), isLoading: false });
         } else {
           set({ user: session.user, profile: profile as Profile, isLoading: false });
         }
@@ -64,22 +66,17 @@ export const useAuthStore = create<AuthState>((set) => ({
 
           set({
             user: newSession.user,
-            profile: (profile as Profile) || {
-              id: newSession.user.id,
-              name: newSession.user.user_metadata?.name || 'User',
-              email: newSession.user.email || '',
-              role: (newSession.user.user_metadata?.role as UserRole) || 'student',
-              created_at: new Date().toISOString(),
-            },
+            profile: profile || buildFallbackProfile(newSession.user),
             isLoading: false
           });
         } else {
           set({ user: null, profile: null, isLoading: false });
         }
       });
-    } catch (err: any) {
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to initialize session';
       console.error('Auth initialization error:', err);
-      set({ error: err.message || 'Failed to initialize session', isLoading: false });
+      set({ error: message, isLoading: false });
     }
   },
 
@@ -101,23 +98,17 @@ export const useAuthStore = create<AuthState>((set) => ({
         .single();
 
       if (profileError) {
-        const fallbackProfile: Profile = {
-          id: data.user.id,
-          name: data.user.user_metadata?.name || 'User',
-          email: data.user.email || '',
-          role: (data.user.user_metadata?.role as UserRole) || 'student',
-          created_at: new Date().toISOString(),
-        };
-        set({ user: data.user, profile: fallbackProfile, isLoading: false });
+        set({ user: data.user, profile: buildFallbackProfile(data.user), isLoading: false });
       } else {
         set({ user: data.user, profile: profile as Profile, isLoading: false });
       }
 
       return { success: true };
-    } catch (err: any) {
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Invalid credentials';
       console.error('Sign-in error:', err);
-      set({ error: err.message || 'Invalid credentials', isLoading: false });
-      return { success: false, error: err.message };
+      set({ error: message, isLoading: false });
+      return { success: false, error: message };
     }
   },
 
@@ -139,7 +130,7 @@ export const useAuthStore = create<AuthState>((set) => ({
 
       if (data.user) {
         // Create profile in case the trigger didn't fire (reliability fallback)
-        const newProfile: Profile = {
+        const newProfile = {
           id: data.user.id,
           name,
           email,
@@ -159,10 +150,11 @@ export const useAuthStore = create<AuthState>((set) => ({
       }
 
       return { success: true };
-    } catch (err: any) {
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Registration failed';
       console.error('Sign-up error:', err);
-      set({ error: err.message || 'Registration failed', isLoading: false });
-      return { success: false, error: err.message };
+      set({ error: message, isLoading: false });
+      return { success: false, error: message };
     }
   },
 
@@ -171,9 +163,10 @@ export const useAuthStore = create<AuthState>((set) => ({
     try {
       await supabase.auth.signOut();
       set({ user: null, profile: null, isLoading: false, error: null });
-    } catch (err: any) {
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Sign-out failed';
       console.error('Sign-out error:', err);
-      set({ error: err.message || 'Sign-out failed', isLoading: false });
+      set({ error: message, isLoading: false });
     }
   },
 

@@ -3,13 +3,16 @@ import { useOfflineStore } from '../store/useOfflineStore';
 import { supabase } from '../lib/supabase';
 
 let isSyncing = false;
+let unsubscribeNetInfo: (() => void) | null = null;
 
 export const initializeSyncService = () => {
+  if (unsubscribeNetInfo) return;
+
   // Initialize from storage on start
   useOfflineStore.getState().initializeOfflineStore();
 
   // Subscribe to network connectivity changes
-  NetInfo.addEventListener((state) => {
+  unsubscribeNetInfo = NetInfo.addEventListener((state) => {
     const wasOffline = !useOfflineStore.getState().isOnline;
     const isOnline = !!state.isConnected && !!state.isInternetReachable;
 
@@ -20,6 +23,11 @@ export const initializeSyncService = () => {
       flushOfflineQueue();
     }
   });
+};
+
+export const teardownSyncService = () => {
+  unsubscribeNetInfo?.();
+  unsubscribeNetInfo = null;
 };
 
 export const flushOfflineQueue = async () => {

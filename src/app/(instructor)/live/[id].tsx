@@ -4,11 +4,12 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { supabase } from '../../../lib/supabase';
 import { GradientView } from '../../../components/ui/GradientView';
 import { Card } from '../../../components/ui/Card';
-import { Button } from '../../../components/ui/Button';
 import { MoodDistributionBar } from '../../../components/charts/MoodDistributionBar';
 import { LivePulseGraph } from '../../../components/charts/LivePulseGraph';
 import { ArrowLeft, Clock, Users, Lightbulb, Power, Share2 } from 'lucide-react-native';
 import { Session, AnalyticsSnapshot, SessionInsight } from '../../../types';
+import { subscribeToLiveAnalytics, unsubscribeRealtime } from '../../../sockets/realtime';
+import { formatDuration } from '../../../utils/session';
 
 export default function LiveAnalytics() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -38,7 +39,30 @@ export default function LiveAnalytics() {
 
   // 2. Fetch Session, Votes, Snapshots, and Subscribe Real-time
   useEffect(() => {
-    fetchSessionData();
+    let unsubscribe: (() => void) | undefined;
+
+    fetchSessionData((sessionId) => {
+      const channel = subscribeToLiveAnalytics(sessionId, {
+        onVote: () => {
+          setLatestVoteCount((prev) => prev + 1);
+          fetchVoteStatistics(sessionId);
+        },
+        onSnapshot: (snapshot) => {
+          setSnapshots((prev) => {
+            const exists = prev.some((s) => s.timestamp === snapshot.timestamp);
+            if (exists) return prev;
+
+            return [...prev, snapshot].sort(
+              (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+            );
+          });
+        },
+      });
+
+      unsubscribe = () => unsubscribeRealtime(channel);
+    });
+
+    return () => unsubscribe?.();
   }, [id]);
 
   // 3. Generate Rule-Based Insights whenever Snapshots list updates
@@ -48,7 +72,7 @@ export default function LiveAnalytics() {
     }
   }, [snapshots]);
 
-  const fetchSessionData = async () => {
+  const fetchSessionData = async (onReady?: (sessionId: string) => void) => {
     setLoading(true);
     try {
       // Fetch Session Details
@@ -80,8 +104,7 @@ export default function LiveAnalytics() {
       // Fetch distinct participant count and vote count
       fetchVoteStatistics(id);
 
-      // Connect Real-time Subscription
-      subscribeToLiveVotes(id);
+      onReady?.(id);
 
       setLoading(false);
     } catch (err) {
@@ -113,42 +136,6 @@ export default function LiveAnalytics() {
     } catch (err) {
       console.warn('Could not query stats:', err);
     }
-  };
-
-  const subscribeToLiveVotes = (sessionId: string) => {
-    // 1. Subscribe to new votes
-    const votesChannel = supabase
-      .channel(`live-votes-${sessionId}`)
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'votes', filter: `session_id=eq.${sessionId}` },
-        (payload) => {
-          console.log('🔥 Live vote received in channel:', payload.new);
-          // Increment vote statistics
-          setLatestVoteCount((prev) => prev + 1);
-          fetchVoteStatistics(sessionId);
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'analytics_snapshots', filter: `session_id=eq.${sessionId}` },
-        (payload) => {
-          console.log('📈 Live snapshot received in channel:', payload.new);
-          setSnapshots((prev) => {
-            // Avoid duplicate insertions
-            const exists = prev.some((s) => s.timestamp === payload.new.timestamp);
-            if (exists) return prev;
-            return [...prev, payload.new as AnalyticsSnapshot].sort(
-              (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
-            );
-          });
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(votesChannel);
-    };
   };
 
   // Rule-Based Insight Engine (No AI dependency)
@@ -251,13 +238,6 @@ export default function LiveAnalytics() {
         },
       ]
     );
-  };
-
-  const formatDuration = (secs: number) => {
-    const hours = Math.floor(secs / 3600);
-    const mins = Math.floor((secs % 3600) / 60);
-    const s = secs % 60;
-    return `${hours > 0 ? `${hours}:` : ''}${mins < 10 ? '0' : ''}${mins}:${s < 10 ? '0' : ''}${s}`;
   };
 
   const latestSnapshot = snapshots[snapshots.length - 1] || {

@@ -1,6 +1,7 @@
 import 'react-native-url-polyfill/auto';
 import { createClient } from '@supabase/supabase-js';
 import * as SecureStore from 'expo-secure-store';
+import { Database } from '../types';
 
 // 1. Create a secure storage adapter for Supabase Auth in React Native
 const ExpoSecureStoreAdapter = {
@@ -41,7 +42,7 @@ if (supabaseUrl.includes('your-supabase-project') && __DEV__) {
 }
 
 // 4. Initialize Supabase Client
-export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+export const supabase = createClient<Database, 'public'>(supabaseUrl, supabaseAnonKey, {
   auth: {
     storage: ExpoSecureStoreAdapter,
     autoRefreshToken: true,

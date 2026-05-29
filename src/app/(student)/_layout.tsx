@@ -1,8 +1,7 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
 import { Home, History, User } from 'lucide-react-native';
-import { BlurView } from 'expo-blur';
-import { Platform, View, StyleSheet } from 'react-native';
+import { Platform } from 'react-native';
 
 export default function StudentLayout() {
   return (

@@ -2,8 +2,8 @@ import React, { useEffect } from 'react';
 import { Stack } from 'expo-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useAuthStore } from '../store/useAuthStore';
-import { initializeSyncService } from '../services/syncService';
-import { ActivityIndicator, View, StyleSheet } from 'react-native';
+import { initializeSyncService, teardownSyncService } from '../services/syncService';
+import { ActivityIndicator, StyleSheet } from 'react-native';
 import { GradientView } from '../components/ui/GradientView';
 
 // 1. Create a global Query Client for caching API requests
@@ -19,6 +19,8 @@ export default function RootLayout() {
 
     // 3. Initialize background sync listener (NetInfo)
     initializeSyncService();
+
+    return () => teardownSyncService();
   }, [initializeAuth]);
 
   if (isLoading) {

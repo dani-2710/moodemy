@@ -93,7 +93,7 @@ export default function Login() {
             />
 
             <View style={styles.footer}>
-              <Text style={styles.footerText}>Don't have an account? </Text>
+              <Text style={styles.footerText}>Do not have an account? </Text>
               <Pressable onPress={() => { clearAuthError(); router.push('/(auth)/register'); }}>
                 <Text style={styles.registerLink}>Sign Up</Text>
               </Pressable>

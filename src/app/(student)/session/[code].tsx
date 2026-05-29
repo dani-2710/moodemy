@@ -10,6 +10,9 @@ import { Button } from '../../../components/ui/Button';
 import { MoodDistributionBar } from '../../../components/charts/MoodDistributionBar';
 import { WifiOff, ShieldAlert, ArrowLeft, Hourglass, CheckCircle2 } from 'lucide-react-native';
 import { MoodType, Session, AnalyticsSnapshot } from '../../../types';
+import { formatCooldown } from '../../../utils/session';
+import { formatMood, moodMeta } from '../../../utils/mood';
+import { subscribeToStudentSession, unsubscribeRealtime } from '../../../sockets/realtime';
 
 const COOLDOWN_MS = 2 * 60 * 1000; // 2 minutes in milliseconds
 
@@ -40,7 +43,20 @@ export default function StudentSession() {
   const scaleConfused = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
-    fetchSessionDetails();
+    let unsubscribe: (() => void) | undefined;
+
+    fetchSessionDetails((sessionId) => {
+      if (!isOnline) return;
+
+      const channel = subscribeToStudentSession(sessionId, {
+        onEnded: () => setIsSessionEnded(true),
+        onSnapshot: setSnapshot,
+      });
+
+      unsubscribe = () => unsubscribeRealtime(channel);
+    });
+
+    return () => unsubscribe?.();
   }, [code]);
 
   // Handle active countdown timer for voting cooldown
@@ -63,7 +79,7 @@ export default function StudentSession() {
     return () => clearInterval(interval);
   }, [lastVoteTime]);
 
-  const fetchSessionDetails = async () => {
+  const fetchSessionDetails = async (onReady?: (sessionId: string) => void) => {
     setLoading(true);
     try {
       // 1. Fetch Session from Supabase
@@ -86,10 +102,7 @@ export default function StudentSession() {
       // 2. Fetch Latest Analytics Snapshot
       fetchLatestSnapshot(data.id);
 
-      // 3. Subscribe to Real-time Session End and Snapshot Events
-      if (isOnline) {
-        subscribeToSessionEvents(data.id);
-      }
+      onReady?.(data.id);
     } catch (error) {
       console.error('Error fetching session:', error);
       setLoading(false);
@@ -111,33 +124,6 @@ export default function StudentSession() {
     } catch (err) {
       console.warn('Could not load latest snapshot:', err);
     }
-  };
-
-  const subscribeToSessionEvents = (sessionId: string) => {
-    // Listen to changes on the sessions table for this specific ID
-    const sessionChannel = supabase
-      .channel(`student-session-${sessionId}`)
-      .on(
-        'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'sessions', filter: `id=eq.${sessionId}` },
-        (payload: any) => {
-          if (payload.new && payload.new.is_active === false) {
-            setIsSessionEnded(true);
-          }
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'analytics_snapshots', filter: `session_id=eq.${sessionId}` },
-        (payload: any) => {
-          setSnapshot(payload.new as AnalyticsSnapshot);
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(sessionChannel);
-    };
   };
 
   const handleMoodVote = async (mood: MoodType) => {
@@ -182,7 +168,7 @@ export default function StudentSession() {
           // Re-fetch snapshot immediately to reflect updated vote on card
           fetchLatestSnapshot(session.id);
         }
-      } catch (err) {
+      } catch {
         console.warn('Network error voting. Queued offline.');
         await queueVote(session.id, profile.id, mood);
       }
@@ -200,12 +186,6 @@ export default function StudentSession() {
       </GradientView>
     );
   }
-
-  const formatCooldown = (secs: number) => {
-    const mins = Math.floor(secs / 60);
-    const s = secs % 60;
-    return `${mins}:${s < 10 ? '0' : ''}${s}`;
-  };
 
   return (
     <GradientView style={styles.container} useSafeArea={true}>
@@ -244,9 +224,7 @@ export default function StudentSession() {
             <View style={styles.cooldownIndicatorRow}>
               <Hourglass size={16} color="#8B5CF6" style={styles.hourglass} />
               <Text style={styles.submittedAlert}>
-                Mood recorded: {optimisticVote === 'engaged' ? '😃 Engaged' :
-                               optimisticVote === 'neutral' ? '😐 Neutral' :
-                               optimisticVote === 'bored' ? '😴 Bored' : '😫 Confused'}
+                Mood recorded: {formatMood(optimisticVote)}
               </Text>
             </View>
           )}
@@ -513,20 +491,20 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
   },
   engagedBtn: {
-    backgroundColor: 'rgba(16, 185, 129, 0.08)',
-    borderColor: 'rgba(16, 185, 129, 0.25)',
+    backgroundColor: moodMeta.engaged.background,
+    borderColor: moodMeta.engaged.border,
   },
   neutralBtn: {
-    backgroundColor: 'rgba(148, 163, 184, 0.08)',
-    borderColor: 'rgba(148, 163, 184, 0.25)',
+    backgroundColor: moodMeta.neutral.background,
+    borderColor: moodMeta.neutral.border,
   },
   boredBtn: {
-    backgroundColor: 'rgba(245, 158, 11, 0.08)',
-    borderColor: 'rgba(245, 158, 11, 0.25)',
+    backgroundColor: moodMeta.bored.background,
+    borderColor: moodMeta.bored.border,
   },
   confusedBtn: {
-    backgroundColor: 'rgba(239, 68, 68, 0.08)',
-    borderColor: 'rgba(239, 68, 68, 0.25)',
+    backgroundColor: moodMeta.confused.background,
+    borderColor: moodMeta.confused.border,
   },
   reactionEmoji: {
     fontSize: 36,

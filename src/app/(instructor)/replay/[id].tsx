@@ -6,7 +6,7 @@ import { GradientView } from '../../../components/ui/GradientView';
 import { Card } from '../../../components/ui/Card';
 import { ReplayGraph } from '../../../components/charts/ReplayGraph';
 import { MoodDistributionBar } from '../../../components/charts/MoodDistributionBar';
-import { ArrowLeft, Play, Pause, RotateCcw, FastForward, Info } from 'lucide-react-native';
+import { ArrowLeft, Play, Pause, RotateCcw, Info } from 'lucide-react-native';
 import { Session, AnalyticsSnapshot } from '../../../types';
 
 export default function SessionReplay() {
